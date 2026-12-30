@@ -644,28 +644,29 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
-    const allowedOrigin = String(env.ALLOWED_ORIGIN || "").replace(/\/$/, "");
+    const envOrigin = String(env.ALLOWED_ORIGIN || "").trim().replace(/\/+$/, "").toLowerCase();
+    const allowedSet = new Set([
+      "https://bidyakosh-app.netlify.app",
+      "https://bidyakosh-c92cb.web.app"
+    ]);
+    if (envOrigin) allowedSet.add(envOrigin);
 
-    if (!allowedOrigin) {
-      return json({ success: false, ok: false, error: "Worker CORS is not configured." }, 500);
-    }
+    const normOrigin = origin ? origin.trim().replace(/\/+$/, "").toLowerCase() : "";
+    const isNetlifyDeploy = /^https:\/\/(?:[a-z0-9-]+--)?bidyakosh-app\.netlify\.app$/.test(normOrigin);
+    const isAllowed = !origin || allowedSet.has(normOrigin) || isNetlifyDeploy;
 
-    if (origin && origin !== allowedOrigin) {
+    if (!isAllowed) {
       return errorResponse("Origin not allowed.", 403);
     }
 
-    if (request.method === "OPTIONS") {
-      if (origin !== allowedOrigin) {
-        return errorResponse("Origin not allowed.", 403);
-      }
+    const responseOrigin = origin ? origin.trim().replace(/\/+$/, "") : null;
 
+    if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
-        headers: corsHeaders(allowedOrigin)
+        headers: corsHeaders(responseOrigin || "https://bidyakosh-app.netlify.app")
       });
     }
-
-    const responseOrigin = origin === allowedOrigin ? allowedOrigin : null;
 
     try {
       if (url.pathname === "/health" && request.method === "GET") {
